@@ -112,12 +112,60 @@ For short recordings, `amplitude_cutoff` and `presence_ratio` may be NaN — tho
 
 ### GUI launchers
 
-Both viewers are off by default so **Kernel → Restart & Run All** completes without blocking. Enable them in the second cell when you want to inspect results interactively:
+All viewers are off by default so **Kernel → Restart & Run All** completes without blocking. Enable them in the second cell when you want to inspect results interactively:
 
 ```python
 launch_unitrefine_gui = True   # UnitRefine — interactive unit curation
 launch_sigui          = True   # SpikeInterface interactive viewer
+launch_figpack        = True   # figpack web-based sorting summary (needs: pip install figpack figpack-spike-sorting)
 ```
+
+### Reuse existing results
+
+The notebook can start from scratch or pick up from work that already exists — useful when a sorting or analyzer was already computed and you want to skip the slow steps.
+
+Set `MODE` in the third editable cell:
+
+| Mode | What it does | Typical time |
+|---|---|---|
+| `'auto'` | Looks at the folders you provide and decides. **Recommended.** | — |
+| `'full'` | Preprocess, sort, and build the analyzer from scratch | Hours |
+| `'from_sorting'` | Reuse an existing sorter folder; build the analyzer | 1–3 h (Neuropixels) |
+| `'from_analyzer'` | Load an existing analyzer and jump straight to metrics / UnitRefine | Seconds |
+
+The related settings:
+
+- `existing_analyzer_folder` — path to an already-built analyzer (new `spikeinterface_info.json` format, or old `WaveformExtractor` format). Leave `None` to let `reuse_previous_run` handle it.
+- `reuse_previous_run` — when `True` (default), automatically picks up the analyzer saved by a previous run of this notebook (`base_folder/analyzer`) so you can re-run without re-sorting.
+- `existing_sorting_folder` — path to a sorter output folder to use when there is no analyzer yet.
+- `converted_analyzer_folder` — where to write the converted copy when loading an old-format analyzer. Set to `None` to convert in memory only.
+- `recompute_extensions` — `False` (default) keeps already-computed waveforms/metrics and only fills in what is missing. `True` recomputes everything.
+- `force_resort` — safety switch, `False` by default. Set to `True` only if you deliberately want to re-run the sorter (note: this produces different units from any previous run).
+
+### Phy export
+
+Phy is a desktop curation GUI. The export is off by default; enable it in the second cell:
+
+```python
+export_phy = True
+```
+
+Output is written to `base_folder/phy/`. Open it with:
+
+```
+phy template-gui <base_folder>/phy/params.py
+```
+
+Related settings:
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `phy_units` | `'all'` | `'all'` exports every sorted unit (for manual curation); `'kept'` exports only units that passed quality filtering |
+| `phy_copy_binary` | `True` | Copy preprocessed traces into the Phy folder (self-contained, more disk); `False` points Phy at the existing `preprocess/` binary |
+| `phy_compute_pc_features` | `True` | Compute PC features for Phy's feature view; slow on long recordings |
+| `phy_overwrite` | `False` | `False` protects an existing Phy folder so manual curation is never accidentally overwritten |
+
+Phy renumbers units as 0..N-1; the mapping back to SpikeInterface unit IDs is in `cluster_si_unit_ids.tsv` inside the Phy folder. If the analyzer has no reachable recording, the export still runs but without traces and PC features.
 
 ---
 
@@ -132,6 +180,8 @@ analyzer/              # SortingAnalyzer: waveforms, templates, metrics
 quality_metrics.csv    # one row per unit
 bad_channels.csv       # channels removed during preprocessing
 pipeline_run_log.json  # parameters used and unit counts
+auto_labels.csv        # UnitRefine predictions (SUA / MUA / noise) — when applicable
+phy/                   # Phy export folder — only when export_phy = True
 ```
 
 Delete `preprocess/` to force reprocessing from scratch. To reopen a saved result in the viewer:
